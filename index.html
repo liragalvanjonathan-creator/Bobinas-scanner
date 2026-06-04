@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TrazaBobinas · Tetra Pak</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F0F4F8;--surface:#FFF;--surface2:#F7F9FC;
+  --border:#D1DCE8;--border2:#BDD0E0;
+  --accent:#1A6FBF;--accent-lt:#EBF3FB;--accent-dk:#145299;
+  --ok:#1E7A4F;--ok-lt:#E6F4ED;
+  --err:#C0392B;--err-lt:#FDF0EF;
+  --warn:#B7770D;--warn-lt:#FEF8E7;
+  --text:#1A2535;--text2:#4A6080;--muted:#8299B0;
+  --mono:'JetBrains Mono',monospace;
+  --body:'Inter',sans-serif;
+  --radius:8px;
+  --shadow:0 1px 4px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.06);
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--body);font-size:14px}
+.app{display:flex;flex-direction:column;min-height:100vh}
+
+/* ── Header ── */
+header{
+  background:var(--accent);padding:0 16px;height:56px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:fixed;top:0;left:0;right:0;z-index:300;
+  box-shadow:0 2px 8px rgba(0,0,0,.15)
+}
+.logo{display:flex;align-items:center;gap:10px;color:#fff}
+.logo-icon{width:32px;height:32px;background:rgba(255,255,255,.2);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.logo-name{font-weight:700;font-size:15px}
+.logo-sub{font-size:10px;opacity:.75;margin-top:1px}
+.header-right{display:flex;align-items:center;gap:10px}
+
+#conn-pill{
+  display:flex;align-items:center;gap:6px;
+  border-radius:20px;padding:5px 12px;
+  font-size:11px;font-weight:700;font-family:var(--mono);
+  transition:all .3s;white-space:nowrap
+}
+#conn-pill.online {background:rgba(30,122,79,.3); color:#4EE9A0}
+#conn-pill.offline{background:rgba(192,57,43,.3);  color:#FF9999}
+#conn-pill.syncing{background:rgba(183,119,13,.3); color:#FFD166}
+#conn-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
+#conn-pill.online  #conn-dot{animation:pulse 2s infinite}
+#conn-pill.offline #conn-dot{animation:pulse 1s infinite}
+
+#print-toggle{
+  display:flex;align-items:center;gap:7px;border:none;border-radius:20px;
+  padding:5px 14px;cursor:pointer;color:#fff;font-family:var(--body);
+  font-size:11px;font-weight:700;transition:all .2s;white-space:nowrap;
+  background:rgba(192,57,43,.6)
+}
+#print-toggle.on{background:rgba(30,122,79,.7)}
+#toggle-dot{width:8px;height:8px;border-radius:50%;background:#fff;flex-shrink:0}
+#print-toggle.on #toggle-dot{animation:pulse 1.5s infinite}
+.clock{font-family:var(--mono);font-size:11px;color:rgba(255,255,255,.7)}
+
+/* ── Tabs ── */
+.tabs{
+  background:var(--surface);border-bottom:2px solid var(--border);
+  padding:0 16px;display:flex;gap:2px;
+  position:fixed;left:0;right:0;z-index:190;top:56px;
+}
+.tab{padding:10px 14px;border:none;background:none;cursor:pointer;
+  font-family:var(--body);font-size:12px;font-weight:600;color:var(--text2);
+  border-bottom:3px solid transparent;margin-bottom:-2px;
+  display:flex;align-items:center;gap:6px;transition:all .15s;
+  border-radius:var(--radius) var(--radius) 0 0}
+.tab:hover{color:var(--accent);background:var(--accent-lt)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);background:var(--accent-lt)}
+
+/* ── Contenido ── */
+.content{padding-top:96px;flex:1;display:none}
+.content.active{display:grid;grid-template-columns:1fr 340px}
+.content.single{display:flex!important;flex-direction:column}
+.panel-left{padding:16px;display:flex;flex-direction:column;gap:14px;overflow-y:auto}
+.panel-right{background:var(--surface);border-left:2px solid var(--border);
+  padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+
+.card{background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.card-title{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  color:var(--muted);margin-bottom:12px;display:flex;align-items:center;gap:7px}
+.card-title::before{content:'';display:block;width:3px;height:12px;
+  background:var(--accent);border-radius:2px;flex-shrink:0}
+
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+label{font-size:11px;font-weight:600;color:var(--text2)}
+input[type=text],input[type=number],input[type=password],select{
+  background:var(--surface2);border:1.5px solid var(--border);border-radius:7px;
+  padding:8px 11px;color:var(--text);font-family:var(--body);font-size:14px;
+  outline:none;transition:border-color .15s,box-shadow .15s;width:100%}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(26,111,191,.12)}
+.scan-field{font-size:16px;font-family:var(--mono);padding:11px 13px;
+  border-color:var(--ok);box-shadow:0 0 0 3px rgba(30,122,79,.1);background:#F0FBF5}
+
+.totals-bar{background:var(--accent-lt);border:1.5px solid var(--border2);
+  border-radius:var(--radius);padding:10px 14px;
+  display:flex;align-items:center;justify-content:space-between}
+.total-big{font-size:28px;font-weight:700;color:var(--accent);font-family:var(--mono)}
+
+.medidas-wrap{display:flex;flex-direction:column;gap:7px}
+.medida-row{display:grid;grid-template-columns:1fr 80px auto;gap:7px;align-items:center;animation:fadeIn .2s}
+.btn-remove{background:none;border:1.5px solid var(--border2);border-radius:6px;
+  width:28px;height:28px;cursor:pointer;color:var(--err);font-size:14px;
+  display:flex;align-items:center;justify-content:center;transition:all .15s}
+.btn-remove:hover{background:var(--err-lt);border-color:var(--err)}
+.btn-add-medida{display:flex;align-items:center;gap:6px;background:none;
+  border:1.5px dashed var(--border2);border-radius:7px;padding:7px 12px;
+  cursor:pointer;color:var(--accent);font-size:12px;font-weight:600;
+  width:100%;justify-content:center;transition:all .15s;margin-top:6px}
+.btn-add-medida:hover{background:var(--accent-lt);border-color:var(--accent)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:9px 18px;border-radius:7px;border:none;cursor:pointer;
+  font-family:var(--body);font-size:13px;font-weight:600;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff;width:100%;font-size:14px;padding:11px}
+.btn-primary:hover:not(:disabled){background:var(--accent-dk);transform:translateY(-1px);
+  box-shadow:0 4px 12px rgba(26,111,191,.3)}
+.btn-primary:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.btn-sm{padding:6px 12px;font-size:11px;background:var(--surface2);
+  border:1.5px solid var(--border);color:var(--text2)}
+.btn-sm:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-lt)}
+.btn-export{background:#1E7A4F;color:#fff}
+.btn-export:hover{background:#175f3d}
+.btn-danger{background:var(--err-lt);border:1.5px solid var(--err);color:var(--err)}
+.btn-danger:hover{background:var(--err);color:#fff}
+
+/* Stats */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat-box{background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--radius);padding:12px 8px;text-align:center;box-shadow:var(--shadow)}
+.stat-val{font-family:var(--mono);font-size:28px;font-weight:700;line-height:1}
+.sv-blue{color:var(--accent)}.sv-green{color:var(--ok)}
+.sv-red{color:var(--err)}.sv-gold{color:var(--warn)}
+.stat-lbl{font-size:9px;font-weight:600;letter-spacing:.5px;
+  text-transform:uppercase;color:var(--muted);margin-top:3px}
+
+/* Barcode */
+.barcode-box{background:#fff;border:2px solid var(--ok);border-radius:var(--radius);
+  padding:14px;text-align:center}
+.barcode-label{font-size:10px;font-weight:700;letter-spacing:1px;color:var(--ok);margin-bottom:8px}
+#barcode-canvas{display:block;margin:0 auto;image-rendering:pixelated;image-rendering:crisp-edges}
+.barcode-id{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--text);
+  letter-spacing:2px;margin-top:8px;word-break:break-all}
+.print-badge{padding:7px 11px;border-radius:7px;font-size:11px;font-family:var(--mono);
+  margin-top:8px;display:none}
+.print-badge.ok  {background:var(--ok-lt);color:var(--ok);border:1px solid var(--ok)}
+.print-badge.err {background:var(--err-lt);color:var(--err);border:1px solid var(--err)}
+.print-badge.warn{background:var(--warn-lt);color:var(--warn);border:1px solid var(--warn)}
+
+/* Scan */
+.scan-zone{border:2px dashed var(--ok);border-radius:var(--radius);
+  padding:16px;background:var(--ok-lt);position:relative}
+.scan-label{position:absolute;top:-10px;left:12px;background:var(--ok-lt);
+  padding:0 7px;font-size:10px;font-weight:700;letter-spacing:1px;
+  color:var(--ok);text-transform:uppercase;border:1px solid var(--ok);border-radius:4px}
+.scan-zone.flash-ok {animation:flash-ok  .5s}
+.scan-zone.flash-err{animation:flash-err .5s}
+.scan-zone.flash-dup{animation:flash-dup .5s}
+.scan-zone.flash-off{animation:flash-off .5s}
+
+/* Toast */
+#toast{position:fixed;bottom:24px;left:50%;
+  transform:translateX(-50%) translateY(120px);
+  padding:11px 24px;border-radius:8px;font-size:14px;font-weight:600;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1);z-index:9999;
+  min-width:240px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+#toast.show{transform:translateX(-50%) translateY(0)}
+#toast.ok  {background:var(--ok);color:#fff}
+#toast.err {background:var(--err);color:#fff}
+#toast.warn{background:var(--warn);color:#fff}
+
+/* Feed */
+.feed-list{display:flex;flex-direction:column;gap:5px;max-height:380px;overflow-y:auto}
+.feed-item{display:flex;gap:9px;border:1px solid var(--border);
+  border-left:4px solid var(--border);border-radius:7px;padding:9px 11px;animation:fadeIn .25s}
+.feed-item.ok  {border-left-color:var(--ok);  background:var(--ok-lt)}
+.feed-item.err {border-left-color:var(--err); background:var(--err-lt)}
+.feed-item.dup {border-left-color:var(--warn);background:var(--warn-lt)}
+.feed-item.off {border-left-color:#888;       background:#F5F5F5}
+.feed-badge{font-size:9px;font-weight:700;padding:2px 6px;border-radius:10px;
+  flex-shrink:0;margin-top:2px;font-family:var(--mono)}
+.feed-badge.ok {background:var(--ok);color:#fff}
+.feed-badge.err{background:var(--err);color:#fff}
+.feed-badge.dup{background:var(--warn);color:#fff}
+.feed-badge.off{background:#888;color:#fff}
+.feed-msg{font-size:11px;color:var(--text)}
+.feed-id{font-family:var(--mono);font-size:10px;color:var(--muted)}
+.feed-ts{font-family:var(--mono);font-size:9px;color:var(--muted)}
+
+/* Tables */
+.mini-table{width:100%;border-collapse:collapse;font-size:12px}
+.mini-table th{background:var(--accent-lt);color:var(--accent);font-size:10px;
+  font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:7px 9px;
+  text-align:left;border-bottom:2px solid var(--border2)}
+.mini-table td{padding:7px 9px;border-bottom:1px solid var(--border);vertical-align:middle}
+.mini-table tr:hover td{background:var(--accent-lt)}
+.pill{display:inline-block;padding:2px 9px;border-radius:12px;font-size:10px;font-weight:700}
+.pill-activo   {background:var(--ok-lt);color:var(--ok);border:1px solid var(--ok)}
+.pill-consumido{background:var(--err-lt);color:var(--err);border:1px solid var(--err)}
+.pill-ok       {background:var(--ok-lt);color:var(--ok);border:1px solid var(--ok)}
+.pill-error    {background:var(--err-lt);color:var(--err);border:1px solid var(--err)}
+.pill-duplicado{background:var(--warn-lt);color:var(--warn);border:1px solid var(--warn)}
+
+.scan-result-big{font-size:20px;font-weight:700}
+.sr-ok {color:var(--ok)}.sr-err{color:var(--err)}.sr-dup{color:var(--warn)}.sr-off{color:#888}
+.spinner{width:15px;height:15px;border:2.5px solid rgba(255,255,255,.3);
+  border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite}
+
+/* Stock alert */
+.stock-alert{background:#FEF8E7;border:2px solid var(--warn);border-radius:var(--radius);
+  padding:12px 14px;margin-bottom:12px}
+.stock-alert-title{font-size:11px;font-weight:700;color:var(--warn);
+  text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.stock-item-falta{display:inline-flex;align-items:center;gap:5px;
+  background:var(--err);color:#fff;border-radius:12px;padding:3px 10px;
+  font-size:11px;font-weight:700;margin:2px;font-family:var(--mono)}
+.stock-item-ok{display:inline-flex;align-items:center;gap:5px;
+  background:var(--ok);color:#fff;border-radius:12px;padding:3px 10px;
+  font-size:11px;font-weight:700;margin:2px;font-family:var(--mono)}
+
+/* Operador selector modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:500;
+  display:flex;align-items:center;justify-content:center;animation:fadeIn .15s}
+.modal-box{background:var(--surface);border-radius:12px;padding:24px;
+  width:min(480px,95vw);max-height:80vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:16px;color:var(--text)}
+.op-btn{display:block;width:100%;text-align:left;padding:12px 16px;
+  background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;
+  cursor:pointer;font-family:var(--body);font-size:14px;font-weight:600;
+  color:var(--text);margin-bottom:8px;transition:all .15s}
+.op-btn:hover{border-color:var(--accent);background:var(--accent-lt);color:var(--accent)}
+.op-btn.selected{border-color:var(--accent);background:var(--accent);color:#fff}
+
+/* Config sections */
+.cfg-section{background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.cfg-section-title{font-size:13px;font-weight:700;color:var(--text);
+  margin-bottom:14px;display:flex;align-items:center;gap:8px;
+  padding-bottom:10px;border-bottom:1px solid var(--border)}
+.tag-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tag{display:inline-flex;align-items:center;gap:5px;
+  background:var(--accent-lt);border:1.5px solid var(--border2);
+  border-radius:20px;padding:4px 10px;font-size:12px;font-weight:600;color:var(--accent)}
+.tag button{background:none;border:none;cursor:pointer;color:var(--err);
+  font-size:12px;padding:0;line-height:1;font-weight:700}
+.tag button:hover{color:#fff;background:var(--err);border-radius:50%;width:14px;height:14px}
+.stock-tag{background:var(--warn-lt);border-color:var(--warn);color:var(--warn)}
+.add-row{display:flex;gap:8px}
+
+/* Firebase status indicator */
+#fb-status{
+  position:fixed;bottom:70px;right:16px;z-index:400;
+  background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:6px 12px;font-size:10px;font-weight:700;font-family:var(--mono);
+  display:flex;align-items:center;gap:6px;box-shadow:var(--shadow);
+  opacity:.8;transition:opacity .3s}
+#fb-status:hover{opacity:1}
+#fb-dot{width:7px;height:7px;border-radius:50%}
+#fb-status.fb-ok   #fb-dot{background:var(--ok);animation:pulse 2s infinite}
+#fb-status.fb-off  #fb-dot{background:var(--err)}
+#fb-status.fb-sync #fb-dot{background:var(--warn);animation:pulse .4s infinite}
+
+@keyframes pulse  {0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes fadeIn {from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes spin   {to{transform:rotate(360deg)}}
+@keyframes flash-ok {0%,100%{background:var(--ok-lt)} 50%{background:#b3f0d0}}
+@keyframes flash-err{0%,100%{background:var(--err-lt)}50%{background:#fbb}}
+@keyframes flash-dup{0%,100%{background:var(--warn-lt)}50%{background:#ffe066}}
+@keyframes flash-off{0%,100%{background:#F0F0F0}50%{background:#ddd}}
+
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+
+@media(max-width:820px){
+  .content.active{grid-template-columns:1fr}
+  .panel-right{border-left:none;border-top:2px solid var(--border)}
+  .stats-grid{grid-template-columns:1fr 1fr}
+  .tab span.tab-txt{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ── Header ── -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">⬡</div>
+    <div>
+      <div class="logo-name">TrazaBobinas v5.0</div>
+      <div class="logo-sub">Tetra Pak Querétaro · Firebase Realtime</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div id="conn-pill" class="online">
+      <span id="conn-dot"></span>
+      <span id="conn-label">FIREBASE</span>
+    </div>
+    <button id="print-toggle" onclick="toggleImpresion()">
+      <span id="toggle-dot"></span>
+      <span id="toggle-label">🖨 APAGADA</span>
+    </button>
+    <button id="btn-config-header" onclick="abrirConfig()" style="display:flex;align-items:center;gap:6px;border:none;border-radius:20px;padding:5px 13px;cursor:pointer;color:#fff;font-family:var(--body);font-size:11px;font-weight:700;background:rgba(255,255,255,.18);transition:all .2s;white-space:nowrap">
+      ⚙️ Config
+    </button>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<!-- ── Firebase status badge ── -->
+<div id="fb-status" class="fb-off">
+  <span id="fb-dot"></span>
+  <span id="fb-label">Firebase...</span>
+</div>
+
+<!-- ── Tabs ── -->
+<div class="tabs" id="tabs-bar">
+  <button class="tab active" onclick="showTab('registro')" id="tab-registro">📦 <span class="tab-txt">Registro</span></button>
+  <button class="tab" onclick="showTab('escaneo')"         id="tab-escaneo">📡 <span class="tab-txt">Escaneo</span></button>
+  <button class="tab" onclick="showTab('inventario')"      id="tab-inventario">📊 <span class="tab-txt">Inventario</span></button>
+</div>
+
+<!-- ══ REGISTRO ══ -->
+<div id="view-registro" class="content active">
+  <div class="panel-left">
+
+    <!-- ALERTA DE STOCK FALTANTE -->
+    <div id="stock-alert-banner" class="stock-alert" style="display:none">
+      <div class="stock-alert-title">⚠️ Medidas con stock bajo o agotado:</div>
+      <div id="stock-faltante-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Nueva Caja de Bobinas</div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+
+        <!-- Selector de operador -->
+        <div class="form-group">
+          <label>Operador *</label>
+          <div style="display:flex;gap:8px">
+            <input type="text" id="reg-operador" placeholder="Nombre del operador" readonly
+              style="cursor:pointer;background:#EBF3FB;border-color:var(--accent)"
+              onclick="abrirModalOperador()">
+            <button class="btn btn-sm" onclick="abrirModalOperador()" style="border-color:var(--accent);color:var(--accent);white-space:nowrap">
+              👤 Cambiar
+            </button>
+          </div>
+          <div style="font-size:10px;color:var(--muted);margin-top:2px">Toca el campo o el botón para elegir operador</div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Bobinas Nuevas</label>
+            <input type="number" id="reg-nuevas" value="0" min="0" oninput="updateTotal()">
+          </div>
+          <div class="form-group">
+            <label>Bobinas Recuperadas</label>
+            <input type="number" id="reg-recuperadas" value="0" min="0" oninput="updateTotal()">
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <label>Medidas de Bobinas</label>
+            <span style="font-size:10px;color:var(--muted)">Opcional · Cajas mixtas</span>
+          </div>
+          <div class="medidas-wrap" id="medidas-container"></div>
+          <!-- Botones de medidas rápidas guardadas -->
+          <div id="medidas-rapidas" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;margin-bottom:4px"></div>
+          <button type="button" class="btn-add-medida" onclick="addMedida()">＋ Agregar medida manual</button>
+        </div>
+
+        <div class="totals-bar">
+          <div>
+            <div style="font-size:10px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Total</div>
+            <div class="total-big" id="total-display">0</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:10px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.5px">Fecha/Hora</div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--text2)" id="fecha-display">—</div>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="btn-registrar" onclick="registrar()">
+          <span id="btn-icon">📦</span>
+          <span id="btn-label">Registrar y Generar Etiqueta</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Últimos Registros (tiempo real)</div>
+      <div style="overflow-x:auto">
+        <table class="mini-table">
+          <thead><tr><th>ID</th><th>Operador</th><th>N</th><th>R</th><th>Medidas</th><th>Estado</th><th>Hora</th></tr></thead>
+          <tbody id="recent-tbody">
+            <tr><td colspan="7" style="text-align:center;padding:14px;color:var(--muted)">Conectando Firebase...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-right">
+    <div class="card-title" style="margin:0">Código de Barras</div>
+    <div id="bc-placeholder" style="text-align:center;padding:30px 12px;color:var(--muted)">
+      <div style="font-size:36px;margin-bottom:8px;opacity:.2">▊▌▊▋▌▊</div>
+      <div style="font-size:11px">Completa el formulario<br>para generar el código</div>
+    </div>
+    <div id="bc-area" style="display:none">
+      <div class="barcode-box">
+        <div class="barcode-label">▊ CODE128 · LI3678 / DS3678</div>
+        <canvas id="barcode-canvas" width="300" height="90"></canvas>
+        <div class="barcode-id" id="bc-id-text">—</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">
+          Apunta el escáner aquí para probar · Activa impresión para imprimir
+        </div>
+      </div>
+      <div id="print-badge" class="print-badge"></div>
+    </div>
+    <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--border)">
+      <div style="font-size:10px;font-weight:700;color:var(--muted);margin-bottom:3px">ZEBRA</div>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--text2)" id="zebra-info">—</div>
+      <div id="print-status-info" style="font-size:10px;margin-top:3px;color:var(--err);font-weight:600">🔴 Impresión APAGADA</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ESCANEO ══ -->
+<div id="view-escaneo" class="content" style="display:none">
+  <div class="panel-left">
+    <div class="card">
+      <div class="card-title">Zona de Escaneo · LI3678 / DS3678</div>
+      <div class="scan-zone" id="scan-zone">
+        <div class="scan-label" id="scan-label">LISTO</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <div style="font-size:26px">📡</div>
+          <div>
+            <div style="font-weight:700;font-size:15px">Escáner Automático</div>
+            <div style="font-size:11px;color:var(--text2)">LI3678 y DS3678 · HID/USB · Sin clics</div>
+          </div>
+        </div>
+        <input type="text" id="scan-input" class="scan-field"
+               placeholder="Esperando escaneo..." autocomplete="off"
+               autocorrect="off" spellcheck="false">
+        <div style="font-size:10px;color:var(--muted);margin-top:5px">
+          ⚡ Captura automática · Sin conexión: se guarda localmente y sincroniza al reconectar
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="scan-result-card" style="display:none">
+      <div class="card-title">Último Escaneo</div>
+      <div id="scan-result-body"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Sesión</div>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-val sv-green" id="s-ok">0</div><div class="stat-lbl">OK</div></div>
+        <div class="stat-box"><div class="stat-val sv-red"   id="s-err">0</div><div class="stat-lbl">Error</div></div>
+        <div class="stat-box"><div class="stat-val sv-gold"  id="s-dup">0</div><div class="stat-lbl">Dup.</div></div>
+        <div class="stat-box"><div class="stat-val sv-blue"  id="s-queue">0</div><div class="stat-lbl">Cola</div></div>
+      </div>
+    </div>
+
+    <!-- Cola offline -->
+    <div class="card" id="queue-card" style="display:none;border-color:var(--warn)">
+      <div class="card-title" style="color:var(--warn)">📦 Escaneos en Cola Offline</div>
+      <div id="queue-list" style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow-y:auto"></div>
+      <button class="btn btn-sm" style="margin-top:8px;width:100%" onclick="syncNow()">↑ Sincronizar ahora</button>
+    </div>
+  </div>
+
+  <div class="panel-right">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div class="card-title" style="margin:0">Feed Tiempo Real</div>
+      <button class="btn btn-sm" onclick="clearFeed()">Limpiar</button>
+    </div>
+    <div class="feed-list" id="feed-list">
+      <div style="text-align:center;padding:24px;color:var(--muted);font-size:11px">Los escaneos aparecerán aquí</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ INVENTARIO ══ -->
+<div id="view-inventario" class="content single" style="display:none">
+  <div style="padding:16px;display:flex;flex-direction:column;gap:14px;flex:1;overflow-y:auto;max-width:1200px;margin:0 auto;width:100%">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <h2 style="font-size:18px;font-weight:700">📦 Inventario de Bobinas</h2>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-sm" onclick="loadInventario()">🔄 Actualizar</button>
+        <button class="btn btn-export" onclick="exportarCSV()">⬇ Exportar CSV</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div style="background:#EBF3FB;border:2px solid #1A6FBF;border-radius:12px;padding:16px;display:flex;align-items:center;gap:14px">
+        <div style="font-size:40px">🏭</div>
+        <div>
+          <div style="font-size:12px;font-weight:700;color:#145299;text-transform:uppercase">En Almacén</div>
+          <div style="display:flex;align-items:baseline;gap:8px;margin-top:2px">
+            <span style="font-size:40px;font-weight:800;color:#1A6FBF;font-family:var(--mono)" id="inv-act">—</span>
+            <span style="font-size:14px;color:var(--text2);font-weight:600">cajas</span>
+          </div>
+          <div style="font-size:12px;color:#145299"><b id="inv-bob-disp">—</b> bobinas disp.</div>
+        </div>
+      </div>
+      <div style="background:#E6F4ED;border:2px solid #1E7A4F;border-radius:12px;padding:16px;display:flex;align-items:center;gap:14px">
+        <div style="font-size:40px">✅</div>
+        <div>
+          <div style="font-size:12px;font-weight:700;color:#145239;text-transform:uppercase">Consumidas</div>
+          <div style="display:flex;align-items:baseline;gap:8px;margin-top:2px">
+            <span style="font-size:40px;font-weight:800;color:#1E7A4F;font-family:var(--mono)" id="inv-cons">—</span>
+            <span style="font-size:14px;color:var(--text2);font-weight:600">cajas</span>
+          </div>
+          <div style="font-size:12px;color:#1E7A4F"><b id="inv-bob-cons">—</b> bobinas consumidas</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">🏆 Operadores</div>
+      <div id="ranking-operadores" style="display:flex;flex-wrap:wrap;gap:8px">
+        <span style="color:var(--muted);font-size:12px">Cargando...</span>
+      </div>
+    </div>
+    <!-- Stock por medida en inventario -->
+    <div class="card" id="stock-resumen-card">
+      <div class="card-title">📏 Stock por Medida</div>
+      <div id="stock-resumen-body" style="display:flex;flex-wrap:wrap;gap:8px">
+        <span style="color:var(--muted);font-size:12px">Cargando...</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:0;background:var(--surface);border:2px solid var(--border);border-radius:10px;overflow:hidden;align-self:flex-start">
+      <button id="btn-vista-almacen" onclick="setVista('almacen')"
+        style="padding:9px 24px;border:none;cursor:pointer;font-size:13px;font-weight:700;background:#1A6FBF;color:#fff;transition:all .15s">
+        🏭 En Almacén
+      </button>
+      <button id="btn-vista-consumidas" onclick="setVista('consumidas')"
+        style="padding:9px 24px;border:none;cursor:pointer;font-size:13px;font-weight:700;background:var(--surface2);color:var(--text2);transition:all .15s">
+        ✅ Consumidas
+      </button>
+    </div>
+    <div id="vista-almacen" class="card">
+      <div class="card-title">🏭 En Almacén</div>
+      <div style="overflow-x:auto">
+        <table class="mini-table">
+          <thead><tr><th>#</th><th>Operador</th><th>Fecha</th><th>Nuevas</th><th>Recup.</th><th>Total</th><th>Medidas</th></tr></thead>
+          <tbody id="inv-tbody-almacen"><tr><td colspan="7" style="text-align:center;padding:20px;color:var(--muted)">Cargando...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="vista-consumidas" class="card" style="display:none">
+      <div class="card-title">✅ Consumidas</div>
+      <div style="overflow-x:auto">
+        <table class="mini-table">
+          <thead><tr><th>#</th><th>Operador</th><th>Preparada</th><th>Total</th><th>Medidas</th><th>Consumida</th></tr></thead>
+          <tbody id="inv-tbody-consumidas"><tr><td colspan="6" style="text-align:center;padding:20px;color:var(--muted)">Cargando...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CONFIG MODAL ══ -->
+<div id="modal-config" class="modal-overlay" style="display:none" onclick="cerrarConfig(event)">
+<div onclick="event.stopPropagation()" style="background:var(--surface);border-radius:14px;width:min(720px,97vw);max-height:90vh;overflow-y:auto;box-shadow:0 24px 64px rgba(0,0,0,.35);display:flex;flex-direction:column">
+  <!-- Header del modal -->
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:2px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:10;border-radius:14px 14px 0 0">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:36px;height:36px;background:var(--accent-lt);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px">⚙️</div>
+      <div>
+        <div style="font-size:16px;font-weight:800;color:var(--text)">Configuración</div>
+        <div style="font-size:11px;color:var(--muted)">Operadores · Medidas · Zebra · Acceso</div>
+      </div>
+    </div>
+    <button onclick="cerrarConfig()" style="background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;width:34px;height:34px;cursor:pointer;font-size:18px;color:var(--text2);display:flex;align-items:center;justify-content:center;transition:all .15s" onmouseover="this.style.background='var(--err-lt)';this.style.color='var(--err)'" onmouseout="this.style.background='var(--surface2)';this.style.color='var(--text2)'">✕</button>
+  </div>
+  <div id="view-config" style="padding:20px;display:flex;flex-direction:column;gap:14px">
+
+    <!-- OPERADORES -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">👥 Gestión de Operadores</div>
+      <div class="tag-row" id="ops-tags">
+        <span style="color:var(--muted);font-size:12px">Cargando...</span>
+      </div>
+      <div class="add-row">
+        <input type="text" id="new-op-input" placeholder="Nombre del operador" style="flex:1">
+        <button class="btn btn-sm" onclick="agregarOperador()" style="border-color:var(--ok);color:var(--ok);white-space:nowrap">
+          ＋ Agregar
+        </button>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:6px">
+        Los operadores se sincronizan en tiempo real en todas las computadoras
+      </div>
+    </div>
+
+    <!-- MEDIDAS DE BOBINAS -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">📏 Medidas de Bobinas</div>
+      <div class="tag-row" id="medidas-tags">
+        <span style="color:var(--muted);font-size:12px">Cargando...</span>
+      </div>
+      <div class="add-row">
+        <input type="text" id="new-medida-input" placeholder="Ej: 72mm, 60mm, 85mm" style="flex:1">
+        <button class="btn btn-sm" onclick="agregarMedida()" style="border-color:var(--accent);color:var(--accent);white-space:nowrap">
+          ＋ Agregar
+        </button>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:6px">
+        Aparecen como botones rápidos en la pantalla de registro
+      </div>
+    </div>
+
+    <!-- STOCK MÍNIMO POR MEDIDA -->
+    <div class="cfg-section" style="border-color:var(--warn)">
+      <div class="cfg-section-title" style="color:var(--warn)">📦 Stock Mínimo de Almacén por Medida</div>
+      <p style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.6">
+        Define cuántas cajas de cada medida deben estar disponibles. Si hay menos, los operadores verán una alerta de escasez en su pantalla de registro.
+      </p>
+      <div id="stock-config-body">
+        <span style="color:var(--muted);font-size:12px">Cargando medidas...</span>
+      </div>
+      <button class="btn btn-sm" onclick="guardarStock()" style="margin-top:12px;border-color:var(--warn);color:var(--warn);width:100%">
+        💾 Guardar Stock Mínimo
+      </button>
+    </div>
+
+    <!-- IMPRESORA ZEBRA -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">🖨️ Impresora Zebra</div>
+      <div style="display:flex;gap:0;border:1.5px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:12px">
+        <button id="btn-modo-usb" onclick="setModoImpresion('usb')"
+          style="flex:1;padding:8px;border:none;cursor:pointer;font-size:12px;font-weight:700;background:#1A6FBF;color:#fff;transition:all .15s">
+          🔌 USB (recomendado)
+        </button>
+        <button id="btn-modo-tcp" onclick="setModoImpresion('tcp')"
+          style="flex:1;padding:8px;border:none;cursor:pointer;font-size:12px;font-weight:700;background:var(--surface2);color:var(--text2);transition:all .15s">
+          🌐 Red (TCP)
+        </button>
+      </div>
+      <div id="panel-usb" style="display:flex;flex-direction:column;gap:10px">
+        <div class="form-group">
+          <label>Nombre de la impresora en Windows</label>
+          <div style="display:flex;gap:8px">
+            <select id="cfg-printer-select" style="flex:1">
+              <option value="">-- Clic en Detectar --</option>
+            </select>
+            <button class="btn btn-sm" onclick="detectarImpresoras()" style="white-space:nowrap">🔍 Detectar</button>
+          </div>
+          <div id="printer-status" style="display:none;padding:8px 12px;border-radius:6px;font-size:12px;margin-top:6px"></div>
+        </div>
+      </div>
+      <div id="panel-tcp" style="display:none;flex-direction:column;gap:10px">
+        <div class="form-group">
+          <label>IP de la Impresora</label>
+          <input type="text" id="cfg-ip" value="10.196.33.34">
+        </div>
+        <div class="form-group">
+          <label>Puerto TCP (default 9100)</label>
+          <input type="number" id="cfg-port" value="9100">
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn btn-sm" onclick="testZebra()" style="background:var(--warn-lt);border-color:var(--warn);color:var(--warn)">🖨️ Probar</button>
+        <button class="btn btn-primary" style="flex:1" onclick="saveZebraConfig()">💾 Guardar</button>
+      </div>
+      <div id="test-result" style="display:none;margin-top:8px"></div>
+    </div>
+
+    <!-- CONEXIÓN DE RED / ACCESO -->
+    <div class="cfg-section" style="border-color:var(--ok)">
+      <div class="cfg-section-title" style="color:var(--ok)">🌐 Acceso Desde Cualquier Computadora</div>
+      <div style="background:var(--ok-lt);border-radius:8px;padding:12px;margin-bottom:10px">
+        <div style="font-size:11px;color:var(--ok);font-weight:700;margin-bottom:6px">Esta app corre desde Firebase — accesible en internet:</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="font-family:var(--mono);font-size:13px;font-weight:800;color:var(--accent);background:#fff;border:2px solid var(--ok);border-radius:6px;padding:8px 12px;flex:1;word-break:break-all" id="network-url">—</div>
+          <button onclick="copyURL()" class="btn btn-sm" style="border-color:var(--ok);color:var(--ok);white-space:nowrap">📋 Copiar</button>
+        </div>
+      </div>
+      <ol style="font-size:12px;color:var(--text2);line-height:2.2;padding-left:16px">
+        <li>Abre <b>Google Chrome</b> en cualquier computadora</li>
+        <li>Escribe la URL de arriba y presiona Enter</li>
+        <li>¡Listo! No necesita instalación ni estar en la misma red</li>
+        <li>Conecta el escáner LI3678 o DS3678 por USB — funciona automáticamente</li>
+      </ol>
+    </div>
+
+    <!-- SISTEMA -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">ℹ️ Sistema</div>
+      <div style="font-size:12px;color:var(--text2);line-height:2">
+        <div>🔥 Base de datos: <b style="color:var(--accent)">Firebase Realtime Database</b></div>
+        <div>📡 Escáneres: <b>Zebra LI3678 · DS3678 (HID/USB)</b></div>
+        <div>🖨️ Zebra: <b id="cfg-zebra-display" style="color:var(--accent)">—</b></div>
+        <div>📦 Offline: <b>localStorage + sync automático</b></div>
+        <div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">
+          Cajas activas: <b id="cfg-total" style="color:var(--accent)">—</b> &nbsp;
+          Consumidas: <b id="cfg-cons" style="color:var(--ok)">—</b>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /#view-config -->
+</div><!-- inner modal box -->
+</div><!-- #modal-config -->
+
+</div><!-- /.app -->
+
+<!-- ══ MODAL OPERADORES ══ -->
+<div id="modal-operador" class="modal-overlay" style="display:none" onclick="cerrarModalOperador(event)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-title">👤 Selecciona tu operador</div>
+    <div id="modal-ops-list">
+      <div style="text-align:center;padding:20px;color:var(--muted)">Cargando operadores...</div>
+    </div>
+    <button class="btn btn-sm" style="width:100%;margin-top:12px" onclick="cerrarModalOperador()">Cancelar</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ══ Firebase SDK ══ -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getDatabase, ref, push, set, get, update, onValue, off, query, orderByChild, limitToLast
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+// ── Firebase config ──────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyC-NHqgR-GPFMX9r7kvvqJfJ-6Lzced5WQ",
+  authDomain: "escanerbobinas.firebaseapp.com",
+  databaseURL: "https://escanerbobinas-default-rtdb.firebaseio.com",
+  projectId: "escanerbobinas",
+  storageBucket: "escanerbobinas.firebasestorage.app",
+  messagingSenderId: "824579425071",
+  appId: "1:824579425071:web:3ce0736dd04760f239d7da"
+};
+
+const fbApp = initializeApp(firebaseConfig);
+const db    = getDatabase(fbApp);
+
+// ── Refs ─────────────────────────────────────────────────────────
+const cajas_ref     = ref(db, "cajas");
+const consumos_ref  = ref(db, "consumos");
+const config_ref    = ref(db, "config");
+const ops_ref       = ref(db, "config/operadores");
+const medidas_ref   = ref(db, "config/medidas");
+const stock_ref     = ref(db, "config/stock");
+
+// ── Estado global ────────────────────────────────────────────────
+window.FB = {
+  db, ref: (path) => ref(db, path),
+  push, set, get, update, onValue, off, query, orderByChild, limitToLast,
+  cajas_ref, consumos_ref, config_ref, ops_ref, medidas_ref, stock_ref
+};
+
+// ── Conexión Firebase: monitorear ────────────────────────────────
+onValue(ref(db, ".info/connected"), (snap) => {
+  const connected = snap.val() === true;
+  const pill   = document.getElementById("fb-status");
+  const label  = document.getElementById("fb-label");
+  if (connected) {
+    pill.className = "fb-ok";
+    label.textContent = "Firebase OK";
+    setConnLabel("FIREBASE");
+  } else {
+    pill.className = "fb-off";
+    label.textContent = "Firebase OFF";
+    setConnLabel("SIN CONEXIÓN");
+  }
+});
+
+function setConnLabel(txt) {
+  const pill  = document.getElementById("conn-pill");
+  const label = document.getElementById("conn-label");
+  pill.className = txt === "FIREBASE" ? "online" : "offline";
+  label.textContent = txt;
+}
+
+// ── Listeners en tiempo real ─────────────────────────────────────
+// Recientes para tabla de registro
+const recientesQ = query(cajas_ref, orderByChild("ts"), limitToLast(15));
+onValue(recientesQ, (snap) => {
+  const rows = [];
+  snap.forEach(child => {
+    const d = child.val();
+    d._key = child.key;
+    rows.push(d);
+  });
+  rows.reverse();
+  window._cajasRecientes = rows;
+  renderRecent(rows);
+  refreshStockAlert();
+});
+
+// Inventario completo
+onValue(cajas_ref, (snap) => {
+  const activos = [], consumidos = [];
+  const opStats = {};
+  const medidaConteo = {};
+
+  snap.forEach(child => {
+    const d = child.val();
+    d._key = child.key;
+    if (d.estado === "ACTIVO") {
+      activos.push(d);
+      // Contar medidas activas
+      if (d.medidas && Array.isArray(d.medidas)) {
+        d.medidas.forEach(m => {
+          const k = m.medida || "Sin medida";
+          medidaConteo[k] = (medidaConteo[k] || 0) + (parseInt(m.cantidad) || 0);
+        });
+      }
+    } else {
+      consumidos.push(d);
+    }
+    const op = d.operador || "?";
+    if (!opStats[op]) opStats[op] = { cajas: 0, bobinas: 0 };
+    opStats[op].cajas++;
+    opStats[op].bobinas += (d.total || 0);
+  });
+
+  window._inventario = { activos, consumidos, opStats, medidaConteo };
+  if (document.getElementById("view-inventario").style.display !== "none") {
+    renderInventario();
+  }
+});
+
+// Operadores
+onValue(ops_ref, (snap) => {
+  const ops = [];
+  snap.forEach(child => {
+    ops.push({ key: child.key, nombre: child.val() });
+  });
+  window._operadores = ops;
+  renderOpsTags();
+  renderModalOps();
+});
+
+// Medidas
+onValue(medidas_ref, (snap) => {
+  const meds = [];
+  snap.forEach(child => {
+    meds.push({ key: child.key, nombre: child.val() });
+  });
+  window._medidas = meds;
+  renderMedidasTags();
+  renderMedidasRapidas();
+  renderStockConfig();
+});
+
+// Stock mínimo
+onValue(stock_ref, (snap) => {
+  window._stockConfig = snap.val() || {};
+  renderStockConfig();
+  refreshStockAlert();
+});
+
+// ── Helpers ─────────────────────────────────────────────────────
+window.agregarOperador = async function() {
+  const inp = document.getElementById("new-op-input");
+  const nombre = inp.value.trim();
+  if (!nombre) { toast("⚠ Escribe el nombre del operador", "err"); return; }
+  const existe = (window._operadores || []).some(o => o.nombre.toLowerCase() === nombre.toLowerCase());
+  if (existe) { toast("⚠ Ese operador ya existe", "warn"); return; }
+  await push(ops_ref, nombre);
+  inp.value = "";
+  toast("✅ Operador agregado", "ok");
+};
+
+window.eliminarOperador = async function(key) {
+  if (!confirm("¿Eliminar este operador?")) return;
+  await set(ref(db, "config/operadores/" + key), null);
+  toast("🗑 Operador eliminado", "warn");
+};
+
+window.agregarMedida = async function() {
+  const inp = document.getElementById("new-medida-input");
+  const nombre = inp.value.trim();
+  if (!nombre) { toast("⚠ Escribe la medida", "err"); return; }
+  const existe = (window._medidas || []).some(m => m.nombre.toLowerCase() === nombre.toLowerCase());
+  if (existe) { toast("⚠ Esa medida ya existe", "warn"); return; }
+  await push(medidas_ref, nombre);
+  inp.value = "";
+  toast("✅ Medida agregada", "ok");
+};
+
+window.eliminarMedida = async function(key) {
+  if (!confirm("¿Eliminar esta medida?")) return;
+  await set(ref(db, "config/medidas/" + key), null);
+  toast("🗑 Medida eliminada", "warn");
+};
+
+window.guardarStock = async function() {
+  const meds = window._medidas || [];
+  const stockData = {};
+  meds.forEach(m => {
+    const inp = document.getElementById("stock-inp-" + m.key);
+    if (inp) stockData[m.nombre] = parseInt(inp.value) || 0;
+  });
+  await set(stock_ref, stockData);
+  toast("✅ Stock mínimo guardado", "ok");
+};
+
+// ── RENDER FUNCTIONS ─────────────────────────────────────────────
+function renderOpsTags() {
+  const container = document.getElementById("ops-tags");
+  const ops = window._operadores || [];
+  if (ops.length === 0) {
+    container.innerHTML = '<span style="color:var(--muted);font-size:12px">Sin operadores — agrega el primero</span>';
+    return;
+  }
+  container.innerHTML = ops.map(o => `
+    <div class="tag">
+      👤 ${escapeHtml(o.nombre)}
+      <button onclick="eliminarOperador('${o.key}')" title="Eliminar">✕</button>
+    </div>`).join("");
+}
+
+function renderModalOps() {
+  const list = document.getElementById("modal-ops-list");
+  const ops  = window._operadores || [];
+  const current = document.getElementById("reg-operador").value;
+  if (ops.length === 0) {
+    list.innerHTML = '<div style="text-align:center;padding:16px;color:var(--muted)">No hay operadores configurados.<br>Agrégalos en la pestaña Config.</div>';
+    return;
+  }
+  list.innerHTML = ops.map(o => `
+    <button class="op-btn ${o.nombre === current ? 'selected' : ''}"
+      onclick="seleccionarOperador('${escapeHtml(o.nombre)}')">
+      👤 ${escapeHtml(o.nombre)}
+    </button>`).join("");
+}
+
+function renderMedidasTags() {
+  const container = document.getElementById("medidas-tags");
+  const meds = window._medidas || [];
+  if (meds.length === 0) {
+    container.innerHTML = '<span style="color:var(--muted);font-size:12px">Sin medidas — agrega la primera</span>';
+    return;
+  }
+  container.innerHTML = meds.map(m => `
+    <div class="tag">
+      📏 ${escapeHtml(m.nombre)}
+      <button onclick="eliminarMedida('${m.key}')" title="Eliminar">✕</button>
+    </div>`).join("");
+}
+
+function renderMedidasRapidas() {
+  const container = document.getElementById("medidas-rapidas");
+  const meds = window._medidas || [];
+  if (meds.length === 0) { container.innerHTML = ""; return; }
+  container.innerHTML = meds.map(m => `
+    <button class="btn btn-sm" style="font-size:11px;padding:4px 10px"
+      onclick="addMedidaRapida('${escapeHtml(m.nombre)}')">
+      📏 ${escapeHtml(m.nombre)}
+    </button>`).join("");
+}
+
+function renderStockConfig() {
+  const container = document.getElementById("stock-config-body");
+  const meds = window._medidas || [];
+  const stockCfg = window._stockConfig || {};
+  if (meds.length === 0) {
+    container.innerHTML = '<span style="color:var(--muted);font-size:12px">Primero agrega medidas en la sección de arriba.</span>';
+    return;
+  }
+  container.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      ${meds.map(m => `
+        <div class="form-group">
+          <label>📏 ${escapeHtml(m.nombre)}</label>
+          <input type="number" id="stock-inp-${m.key}" min="0"
+            value="${stockCfg[m.nombre] || 0}"
+            placeholder="Mínimo cajas">
+        </div>`).join("")}
+    </div>`;
+}
+
+function refreshStockAlert() {
+  const stockCfg  = window._stockConfig || {};
+  const inv       = window._inventario;
+  if (!inv) return;
+
+  const banner    = document.getElementById("stock-alert-banner");
+  const list      = document.getElementById("stock-faltante-list");
+  const faltantes = [];
+
+  Object.entries(stockCfg).forEach(([medida, minimo]) => {
+    if (!minimo || minimo <= 0) return;
+    const actual = inv.medidaConteo[medida] || 0;
+    if (actual < minimo) {
+      faltantes.push({ medida, minimo, actual });
+    }
+  });
+
+  if (faltantes.length === 0) {
+    banner.style.display = "none";
+    return;
+  }
+  banner.style.display = "block";
+  list.innerHTML = faltantes.map(f =>
+    `<span class="stock-item-falta">⚠ ${escapeHtml(f.medida)}: ${f.actual}/${f.minimo} cajas</span>`
+  ).join("") +
+  Object.entries(stockCfg).filter(([m, mn]) => mn > 0 && (inv.medidaConteo[m] || 0) >= mn)
+    .map(([m]) => `<span class="stock-item-ok">✅ ${escapeHtml(m)}</span>`).join("");
+}
+
+function renderRecent(rows) {
+  const tb = document.getElementById("recent-tbody");
+  if (!rows || rows.length === 0) {
+    tb.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:14px;color:var(--muted)">Sin registros aún</td></tr>`;
+    return;
+  }
+  tb.innerHTML = rows.map(r => `
+    <tr>
+      <td style="font-family:var(--mono);font-size:10px;color:var(--accent)">${r.id || "—"}</td>
+      <td>${escapeHtml(r.operador || "—")}</td>
+      <td style="font-family:var(--mono)">${r.nuevas || 0}</td>
+      <td style="font-family:var(--mono)">${r.recuperadas || 0}</td>
+      <td style="font-size:11px">${r.medidas_txt || "—"}</td>
+      <td><span class="pill pill-${(r.estado||"ACTIVO").toLowerCase()}">${r.estado || "ACTIVO"}</span></td>
+      <td style="font-family:var(--mono);font-size:10px;color:var(--muted)">${(r.fecha_reg||"").slice(11,16)}</td>
+    </tr>`).join("");
+}
+
+function renderInventario() {
+  const inv = window._inventario;
+  if (!inv) return;
+  const { activos, consumidos, opStats, medidaConteo } = inv;
+
+  document.getElementById("inv-act").textContent      = activos.length;
+  document.getElementById("inv-cons").textContent     = consumidos.length;
+  document.getElementById("inv-bob-disp").textContent = activos.reduce((s, r) => s + (r.total || 0), 0);
+  document.getElementById("inv-bob-cons").textContent = consumidos.reduce((s, r) => s + (r.total || 0), 0);
+  if (document.getElementById("cfg-total"))
+    document.getElementById("cfg-total").textContent  = activos.length;
+  if (document.getElementById("cfg-cons"))
+    document.getElementById("cfg-cons").textContent   = consumidos.length;
+
+  // Ranking operadores
+  const medals = ["🥇", "🥈", "🥉"];
+  const ranking = Object.entries(opStats)
+    .map(([op, d]) => ({ op, ...d }))
+    .sort((a, b) => b.cajas - a.cajas).slice(0, 10);
+  document.getElementById("ranking-operadores").innerHTML =
+    ranking.length === 0
+      ? `<span style="color:var(--muted);font-size:12px">Sin registros</span>`
+      : ranking.map((o, i) => `
+          <div style="background:${i===0?"#FFF8E1":i===1?"#F5F5F5":"#FBE9E7"};border:1.5px solid ${i===0?"#F9A825":i===1?"#BDBDBD":"#FF7043"};border-radius:10px;padding:8px 14px;display:flex;align-items:center;gap:8px">
+            <span style="font-size:20px">${medals[i] || "👤"}</span>
+            <div>
+              <div style="font-weight:700;font-size:13px">${escapeHtml(o.op)}</div>
+              <div style="font-size:11px;color:var(--text2)">${o.cajas} cajas · ${o.bobinas} bob.</div>
+            </div>
+          </div>`).join("");
+
+  // Stock por medida
+  const stockCfg = window._stockConfig || {};
+  const stockHtml = Object.entries(medidaConteo).map(([m, cnt]) => {
+    const min = stockCfg[m] || 0;
+    const ok  = min === 0 || cnt >= min;
+    return `<div style="background:${ok?"var(--ok-lt)":"var(--err-lt)"};border:1.5px solid ${ok?"var(--ok)":"var(--err)"};border-radius:8px;padding:8px 12px;text-align:center">
+      <div style="font-family:var(--mono);font-size:18px;font-weight:800;color:${ok?"var(--ok)":"var(--err)"}">${cnt}</div>
+      <div style="font-size:10px;font-weight:700;color:var(--text2);margin-top:2px">${escapeHtml(m)}</div>
+      ${min > 0 ? `<div style="font-size:9px;color:var(--muted)">mín: ${min}</div>` : ""}
+    </div>`;
+  }).join("");
+  document.getElementById("stock-resumen-body").innerHTML = stockHtml ||
+    `<span style="color:var(--muted);font-size:12px">Sin medidas registradas</span>`;
+
+  // Tablas
+  document.getElementById("inv-tbody-almacen").innerHTML = activos.length === 0
+    ? `<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--muted)">No hay cajas en almacén</td></tr>`
+    : activos.slice(0).reverse().map((r, i) => `
+        <tr style="background:${i%2===0?"#fff":"#F7FBFF"}">
+          <td style="font-weight:700;color:var(--muted)">${i+1}</td>
+          <td><strong>${escapeHtml(r.operador||"")}</strong></td>
+          <td style="font-size:11px;color:var(--text2)">${(r.fecha_reg||"").slice(0,16)}</td>
+          <td style="font-family:var(--mono);font-weight:700;color:var(--accent)">${r.nuevas||0}</td>
+          <td style="font-family:var(--mono);font-weight:700;color:var(--warn)">${r.recuperadas||0}</td>
+          <td style="font-family:var(--mono);font-size:16px;font-weight:800">${r.total||0}</td>
+          <td style="font-size:11px">${r.medidas_txt||"—"}</td>
+        </tr>`).join("");
+
+  document.getElementById("inv-tbody-consumidas").innerHTML = consumidos.length === 0
+    ? `<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--muted)">Sin consumos</td></tr>`
+    : consumidos.slice(0).reverse().map((r, i) => `
+        <tr style="background:${i%2===0?"#fff":"#F7FBF9"}">
+          <td style="font-weight:700;color:var(--muted)">${i+1}</td>
+          <td><strong>${escapeHtml(r.operador||"")}</strong></td>
+          <td style="font-size:11px;color:var(--text2)">${(r.fecha_reg||"").slice(0,16)}</td>
+          <td style="font-family:var(--mono);font-size:16px;font-weight:800;color:var(--ok)">${r.total||0}</td>
+          <td style="font-size:11px">${r.medidas_txt||"—"}</td>
+          <td style="font-size:11px;color:var(--ok);font-weight:600">✅ ${(r.fecha_cons||"—").slice?.(0,16)}</td>
+        </tr>`).join("");
+}
+
+// ── REGISTRAR ────────────────────────────────────────────────────
+window.registrar = async function() {
+  const operador    = document.getElementById("reg-operador").value.trim();
+  const nuevas      = parseInt(document.getElementById("reg-nuevas").value) || 0;
+  const recuperadas = parseInt(document.getElementById("reg-recuperadas").value) || 0;
+  const medidas     = getMedidas();
+
+  if (!operador) { toast("⚠ Selecciona un operador", "err"); return; }
+  if (nuevas === 0 && recuperadas === 0) { toast("⚠ Registra al menos una bobina", "err"); return; }
+
+  const btn = document.getElementById("btn-registrar");
+  const lbl = document.getElementById("btn-label");
+  const ico = document.getElementById("btn-icon");
+  btn.disabled = true;
+  ico.innerHTML = '<div class="spinner"></div>';
+  lbl.textContent = "Guardando en Firebase...";
+
+  try {
+    const id        = genId();
+    const fecha_reg = new Date().toLocaleString("es-MX", { hour12: false });
+    const total     = nuevas + recuperadas;
+    const medidas_txt = medidas.map(m => `${m.medida} x ${m.cantidad} bob.`).join("  |  ");
+
+    const rec = {
+      id, operador, nuevas, recuperadas, total,
+      medidas, medidas_txt, fecha_reg,
+      ts: Date.now(),
+      estado: "ACTIVO",
+      fecha_cons: null
+    };
+
+    // Guardar en Firebase usando el ID como key
+    await set(ref(db, "cajas/" + id), rec);
+
+    // Mostrar código de barras
+    document.getElementById("bc-placeholder").style.display = "none";
+    document.getElementById("bc-area").style.display = "block";
+    document.getElementById("bc-id-text").textContent = id;
+    const canvas = document.getElementById("barcode-canvas");
+    canvas.width = canvas.parentElement.offsetWidth - 28 || 300;
+    canvas.height = 90;
+    drawCode128(canvas, id);
+
+    const pb = document.getElementById("print-badge");
+    pb.style.display = "block";
+
+    if (window._impresionActiva) {
+      const printResult = await imprimirEtiqueta(rec);
+      pb.className = "print-badge " + (printResult.ok ? "ok" : "err");
+      pb.textContent = (printResult.ok ? "✅ " : "⚠ ") + printResult.msg;
+      toast(printResult.ok ? "✅ Registrado e impreso" : "⚠ Registrado — verificar impresora",
+            printResult.ok ? "ok" : "warn", 3000);
+    } else {
+      pb.className = "print-badge warn";
+      pb.textContent = "🔕 Modo prueba — NO impreso · Escanea el código en pantalla";
+      toast("✅ Registrado en Firebase (modo prueba)", "ok", 3000);
+    }
+
+    clearForm();
+  } catch (e) {
+    toast("❌ Error Firebase: " + e.message, "err", 5000);
+  } finally {
+    btn.disabled = false;
+    ico.textContent = "📦";
+    lbl.textContent = "Registrar y Generar Etiqueta";
+  }
+};
+
+// ── ESCANEAR ─────────────────────────────────────────────────────
+window._processScanFB = async function(code) {
+  const zone = document.getElementById("scan-zone");
+  document.getElementById("scan-input").value = code;
+
+  try {
+    // Buscar en Firebase
+    const snap = await get(ref(db, "cajas/" + code));
+
+    if (!snap.exists()) {
+      const cls = "flash-err";
+      zone.classList.add(cls);
+      setTimeout(() => zone.classList.remove(cls), 600);
+      updateStats("ERROR");
+      const data = { resultado: "ERROR", msg: "Código no encontrado en el sistema." };
+      addFeedItem(code, data);
+      showScanResult(data);
+      toast("❌ Código no encontrado", "err", 3000);
+      return;
+    }
+
+    const rec = snap.val();
+
+    if (rec.estado === "CONSUMIDO") {
+      const cls = "flash-dup";
+      zone.classList.add(cls);
+      setTimeout(() => zone.classList.remove(cls), 600);
+      updateStats("DUPLICADO");
+      const data = { resultado: "DUPLICADO", msg: `Ya consumido el ${(rec.fecha_cons||"").slice(0,16)}.`, registro: rec };
+      addFeedItem(code, data);
+      showScanResult(data);
+      toast("⚠ Duplicado — ya fue consumido", "warn", 3000);
+      // Guardar en consumos Firebase
+      await push(consumos_ref, {
+        ts: new Date().toISOString(), ts_num: Date.now(),
+        id_escaneado: code, resultado: "DUPLICADO",
+        operador: rec.operador, nuevas: rec.nuevas,
+        recuperadas: rec.recuperadas, medidas_txt: rec.medidas_txt,
+        nota: `Ya consumido el ${(rec.fecha_cons||"").slice(0,16)}.`
+      });
+      return;
+    }
+
+    // Marcar como consumido
+    const ts = new Date().toLocaleString("es-MX", { hour12: false });
+    await update(ref(db, "cajas/" + code), {
+      estado: "CONSUMIDO",
+      fecha_cons: ts
+    });
+
+    await push(consumos_ref, {
+      ts: new Date().toISOString(), ts_num: Date.now(),
+      id_escaneado: code, resultado: "OK",
+      operador: rec.operador, nuevas: rec.nuevas,
+      recuperadas: rec.recuperadas, medidas_txt: rec.medidas_txt,
+      nota: `Consumo OK. Operador: ${rec.operador}.`
+    });
+
+    const cls2 = "flash-ok";
+    zone.classList.add(cls2);
+    setTimeout(() => zone.classList.remove(cls2), 600);
+    updateStats("OK");
+    const data2 = { resultado: "OK", msg: `Consumo registrado. Operador: ${rec.operador}.`, registro: rec };
+    addFeedItem(code, data2);
+    showScanResult(data2);
+    toast("✅ Consumo registrado", "ok", 2500);
+
+  } catch (err) {
+    // Sin conexión — guardar en cola local
+    window._isOnline = false;
+    const added = queueAdd(code);
+    zone.classList.add("flash-off");
+    setTimeout(() => zone.classList.remove("flash-off"), 800);
+    const offData = {
+      resultado: "OFFLINE",
+      msg: added ? "Sin conexión — guardado localmente." : "Ya en cola."
+    };
+    addFeedItem(code, offData);
+    showScanResult(offData);
+    toast("📦 Sin conexión — en cola local", "warn", 3000);
+  }
+
+  setTimeout(() => {
+    document.getElementById("scan-input").value = "";
+    document.getElementById("scan-input").focus();
+  }, 1500);
+};
+
+// Inventario al cargar la pestaña
+window.loadInventario = function() { renderInventario(); };
+
+// CSV Export
+window.exportarCSV = function() {
+  const inv = window._inventario;
+  if (!inv) { toast("Sin datos", "warn"); return; }
+  const rows = [...inv.activos, ...inv.consumidos];
+  const csv  = ["ID,Operador,Fecha,Nuevas,Recuperadas,Total,Medidas,Estado,FechaConsumo",
+    ...rows.map(r => [r.id, r.operador, r.fecha_reg, r.nuevas, r.recuperadas, r.total,
+      `"${r.medidas_txt||""}"`, r.estado, r.fecha_cons||""].join(","))
+  ].join("\n");
+  const a  = document.createElement("a");
+  a.href   = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+  a.download = "TrazaBobinas_" + new Date().toISOString().slice(0,10) + ".csv";
+  a.click();
+  toast("⬇ CSV descargado", "ok");
+};
+
+// Imprimir a Flask local (si hay servidor corriendo)
+async function imprimirEtiqueta(rec) {
+  try {
+    const res = await fetch("/api/registrar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id_override: rec.id,
+        operador: rec.operador,
+        nuevas: rec.nuevas,
+        recuperadas: rec.recuperadas,
+        medidas: rec.medidas,
+        zebra_ip: window._ZEBRA_IP || "10.196.33.34",
+        zebra_port: window._ZEBRA_PORT || 9100,
+        printer_name: window._ZEBRA_PRINTER_NAME || "",
+        imprimir: true
+      }),
+      signal: AbortSignal.timeout(8000)
+    });
+    const data = await res.json();
+    return { ok: data.print_ok, msg: data.print_msg || "Impreso" };
+  } catch {
+    return { ok: false, msg: "Servidor de impresión no disponible" };
+  }
+}
+
+// ── Sincronización cola offline ───────────────────────────────────
+window.syncNow = async function() {
+  const q = queueGet();
+  if (q.length === 0) return;
+  toast("🔄 Sincronizando " + q.length + " escaneo(s)...", "warn", 3000);
+  for (const item of [...q]) {
+    try {
+      await window._processScanFB(item.codigo);
+      queueRemove(item.codigo);
+    } catch {}
+  }
+  updateQueueUI();
+};
+
+setInterval(async () => {
+  const q = queueGet();
+  if (q.length > 0) window.syncNow();
+}, 15000);
+
+console.log("✅ Firebase TrazaBobinas v5.0 cargado");
+</script>
+
+<!-- ══ Script NO-module para funciones globales ══ -->
+<script>
+// ════════════════════════════════════════════════════════════════
+// CODE128B — sin librerías
+// ════════════════════════════════════════════════════════════════
+const C128 = {
+  P:["11011001100","11001101100","11001100110","10010011000","10010001100","10001001100","10011001000","10011000100","10001100100","11001001000","11001000100","11000100100","10110011100","10011011100","10011001110","10111001100","10011101100","10011100110","11001110010","11001011100","11001001110","11011100100","11001110100","11101101110","11101001100","11100101100","11100100110","11101100100","11100110100","11100110010","11011011000","11011000110","11000110110","10100011000","10001011000","10001000110","10110001000","10001101000","10001100010","11010001000","11000101000","11000100010","10110111000","10110001110","10001101110","10111011000","10111000110","10001110110","11101110110","11010001110","11000101110","11011101000","11011100010","11011101110","11101011000","11101000110","11100010110","11010111000","11010001110","11010111000","11000010100","10001111010","10100111100","10010111100","10010011110","10111100100","10011110100","10011110010","11110100100","11110010100","11110010010","11011011110","11011110110","11110110110","10101111000","10100011110","10001011110","10111101000","10111100010","11110101000","11110100010","10111011110","10111101110","11101011110","11110101110","11010000100","11010010000","11010011100","10001000010","11011110110","11011110100","11011110010","11110110100","11110110010","11011011110","11011110110","11110110110","10101111000","10100011110","10001011110","10111101000","10111100010","11110101000","11110100010","10111011110","10111101110","11101011110","11110101110","11010000100"],
+  START_B:"11010010000",
+  STOP:"11000111010",
+  encode(text){
+    const vals=[];
+    for(let i=0;i<text.length;i++){const c=text.charCodeAt(i)-32;if(c>=0&&c<96)vals.push(c);}
+    let chk=104;
+    for(let i=0;i<vals.length;i++)chk+=vals[i]*(i+1);
+    chk=chk%103;
+    let bits=this.START_B;
+    for(const v of vals)bits+=this.P[v]||"00000000000";
+    bits+=this.P[chk]||"00000000000";
+    bits+=this.STOP+"11";
+    return bits;
+  }
+};
+function drawCode128(canvas,text){
+  if(!canvas)return;
+  const bits=C128.encode(text);
+  const W=canvas.width,H=canvas.height;
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+  const modW=W/bits.length;
+  for(let i=0;i<bits.length;i++){
+    if(bits[i]==="1"){ctx.fillStyle="#000";ctx.fillRect(Math.round(i*modW),0,Math.max(1,Math.round(modW)),H);}
+  }
+}
+
+// ── Estado global ─────────────────────────────────────────────────
+window._impresionActiva = false;
+window._ZEBRA_IP        = "10.196.33.34";
+window._ZEBRA_PORT      = 9100;
+window._ZEBRA_PRINTER_NAME = "";
+window._isOnline        = true;
+let scanStats  = { ok:0, err:0, dup:0 };
+let scanBuf    = "";
+let scanTimer  = null;
+let currentTab = "registro";
+let medidaIdx  = 0;
+const QUEUE_KEY = "traza_scan_queue_v5";
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+window.escapeHtml = escapeHtml;
+
+// ── ID generator ─────────────────────────────────────────────────
+function genId(){
+  const now=new Date();
+  const d=String(now.getDate()).padStart(2,"0");
+  const h=String(now.getHours()).padStart(2,"0");
+  const m=String(now.getMinutes()).padStart(2,"0");
+  const r=String(Math.floor(Math.random()*9999)).padStart(4,"0");
+  return d+h+m+r;  // 8 dígitos
+}
+window.genId=genId;
+
+// ── Cola offline ──────────────────────────────────────────────────
+function queueGet(){try{return JSON.parse(localStorage.getItem(QUEUE_KEY)||"[]");}catch{return[];}}
+function queueSave(q){localStorage.setItem(QUEUE_KEY,JSON.stringify(q));}
+function queueAdd(code){
+  const q=queueGet();
+  if(q.find(x=>x.codigo===code))return false;
+  q.push({codigo:code,ts:new Date().toISOString(),intentos:0});
+  queueSave(q);updateQueueUI();return true;
+}
+function queueRemove(code){queueSave(queueGet().filter(x=>x.codigo!==code));updateQueueUI();}
+window.queueGet=queueGet;window.queueSave=queueSave;
+window.queueAdd=queueAdd;window.queueRemove=queueRemove;
+
+function updateQueueUI(){
+  const q=queueGet();const n=q.length;
+  const sQueue=document.getElementById("s-queue");
+  if(sQueue)sQueue.textContent=n;
+  const card=document.getElementById("queue-card");
+  const list=document.getElementById("queue-list");
+  if(!card)return;
+  if(n===0){card.style.display="none";return;}
+  card.style.display="block";
+  list.innerHTML=q.map(x=>`
+    <div style="background:var(--warn-lt);border:1px solid var(--warn);border-radius:6px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div style="font-family:var(--mono);font-size:13px;font-weight:700">${escapeHtml(x.codigo)}</div>
+        <div style="font-size:10px;color:var(--muted)">${new Date(x.ts).toLocaleString("es-MX")} · ${x.intentos} intentos</div>
+      </div>
+      <span style="font-size:10px;color:var(--warn);font-weight:700">EN COLA</span>
+    </div>`).join("");
+}
+window.updateQueueUI=updateQueueUI;
+
+// ── Toggle impresión ──────────────────────────────────────────────
+function toggleImpresion(){
+  window._impresionActiva=!window._impresionActiva;
+  const btn=document.getElementById("print-toggle");
+  const lbl=document.getElementById("toggle-label");
+  const si =document.getElementById("print-status-info");
+  if(window._impresionActiva){
+    btn.classList.add("on");lbl.textContent="🖨 ACTIVA";
+    if(si){si.style.color="var(--ok)";si.textContent="🟢 Impresión ACTIVA";}
+    toast("🖨️ Impresión ACTIVADA","ok",2500);
+  }else{
+    btn.classList.remove("on");lbl.textContent="🖨 APAGADA";
+    if(si){si.style.color="var(--err)";si.textContent="🔴 Impresión APAGADA";}
+    toast("🔕 Impresión DESACTIVADA","warn",2500);
+  }
+}
+window.toggleImpresion=toggleImpresion;
+
+// ── Reloj y tabs ──────────────────────────────────────────────────
+function tick(){
+  const now=new Date();
+  const cl=document.getElementById("clock");
+  const fd=document.getElementById("fecha-display");
+  if(cl)cl.textContent=now.toLocaleTimeString("es-MX");
+  if(fd)fd.textContent=now.toLocaleString("es-MX");
+}
+setInterval(tick,1000);tick();
+
+function showTab(tab){
+  ["registro","escaneo","inventario"].forEach(v=>{
+    const el=document.getElementById("view-"+v);
+    if(el){el.style.display="none";el.classList.remove("active");}
+    const tb=document.getElementById("tab-"+v);
+    if(tb)tb.classList.remove("active");
+  });
+  const el=document.getElementById("view-"+tab);
+  if(tab==="registro"||tab==="escaneo"){
+    if(el){el.style.display="grid";el.classList.add("active");}
+  }else{
+    if(el){el.style.display="flex";}
+  }
+  const tb=document.getElementById("tab-"+tab);
+  if(tb)tb.classList.add("active");
+  currentTab=tab;
+  if(tab==="escaneo")focusScan();
+  if(tab==="inventario")loadInventario();
+}
+window.showTab=showTab;
+
+// ── Toast ─────────────────────────────────────────────────────────
+function toast(msg,type="ok",ms=3000){
+  const t=document.getElementById("toast");
+  t.textContent=msg;t.className="show "+type;
+  setTimeout(()=>t.className="",ms);
+}
+window.toast=toast;
+
+// ── Formulario ────────────────────────────────────────────────────
+function updateTotal(){
+  const n=parseInt(document.getElementById("reg-nuevas").value)||0;
+  const r=parseInt(document.getElementById("reg-recuperadas").value)||0;
+  document.getElementById("total-display").textContent=n+r;
+}
+window.updateTotal=updateTotal;
+
+function addMedida(medidaPreset){
+  const idx=medidaIdx++;
+  const row=document.createElement("div");
+  row.className="medida-row";row.id="med-row-"+idx;
+  row.innerHTML=`
+    <input type="text" placeholder="Medida (ej. 72mm)" id="med-m-${idx}"
+      autocomplete="off" value="${escapeHtml(medidaPreset||"")}">
+    <input type="number" placeholder="Cant." id="med-c-${idx}" min="1">
+    <button class="btn-remove" onclick="removeMedida(${idx})">✕</button>`;
+  document.getElementById("medidas-container").appendChild(row);
+  if(!medidaPreset)document.getElementById("med-m-"+idx).focus();
+  else document.getElementById("med-c-"+idx).focus();
+}
+window.addMedida=addMedida;
+
+function addMedidaRapida(nombre){
+  // Verificar si ya existe esa medida en el formulario
+  const rows=document.querySelectorAll(".medida-row");
+  for(const row of rows){
+    const idx=row.id.replace("med-row-","");
+    const inp=document.getElementById("med-m-"+idx);
+    if(inp&&inp.value.trim().toLowerCase()===nombre.toLowerCase()){
+      document.getElementById("med-c-"+idx).focus();
+      return;
+    }
+  }
+  addMedida(nombre);
+}
+window.addMedidaRapida=addMedidaRapida;
+
+function removeMedida(idx){const el=document.getElementById("med-row-"+idx);if(el)el.remove();}
+window.removeMedida=removeMedida;
+
+function getMedidas(){
+  const result=[];
+  document.querySelectorAll(".medida-row").forEach(row=>{
+    const idx=row.id.replace("med-row-","");
+    const med=(document.getElementById("med-m-"+idx)?.value||"").trim();
+    const cant=parseInt(document.getElementById("med-c-"+idx)?.value)||0;
+    if(med&&cant>0)result.push({medida:med,cantidad:cant});
+  });
+  return result;
+}
+window.getMedidas=getMedidas;
+
+function clearForm(){
+  document.getElementById("reg-nuevas").value="0";
+  document.getElementById("reg-recuperadas").value="0";
+  document.getElementById("medidas-container").innerHTML="";
+  medidaIdx=0;updateTotal();
+}
+window.clearForm=clearForm;
+
+// ── Modal operadores ──────────────────────────────────────────────
+function abrirModalOperador(){
+  document.getElementById("modal-operador").style.display="flex";
+  if(window._operadores)window.renderModalOpsLocal();
+}
+window.abrirModalOperador=abrirModalOperador;
+
+// Render modal desde window (accesible por module)
+window.renderModalOpsLocal=function(){
+  const list=document.getElementById("modal-ops-list");
+  const ops=window._operadores||[];
+  const current=document.getElementById("reg-operador").value;
+  if(ops.length===0){
+    list.innerHTML='<div style="text-align:center;padding:16px;color:var(--muted)">No hay operadores.<br>Agrégalos en Config ⚙️</div>';
+    return;
+  }
+  list.innerHTML=ops.map(o=>`
+    <button class="op-btn ${o.nombre===current?"selected":""}"
+      onclick="seleccionarOperador('${escapeHtml(o.nombre)}')">
+      👤 ${escapeHtml(o.nombre)}
+    </button>`).join("");
+};
+
+function seleccionarOperador(nombre){
+  document.getElementById("reg-operador").value=nombre;
+  document.getElementById("modal-operador").style.display="none";
+  toast("👤 Operador: "+nombre,"ok",2000);
+}
+window.seleccionarOperador=seleccionarOperador;
+
+function cerrarModalOperador(evt){
+  if(!evt||evt.target===document.getElementById("modal-operador"))
+    document.getElementById("modal-operador").style.display="none";
+}
+window.cerrarModalOperador=cerrarModalOperador;
+
+// ── Escaneo ───────────────────────────────────────────────────────
+// Compatible con LI3678 y DS3678 — ambos se comportan como HID/teclado
+// DS3678 puede enviar el Enter al inicio o al final según su config
+// Se captura con debounce + timeout para ambos patrones
+function focusScan(){
+  const el=document.getElementById("scan-input");
+  if(el){el.value="";el.focus();}
+}
+window.focusScan=focusScan;
+
+// Captura global HID (para LI3678 y DS3678 sin foco)
+document.addEventListener("keydown",e=>{
+  if(currentTab!=="escaneo")return;
+  if(document.activeElement&&document.activeElement.id==="scan-input")return;
+  if(e.key==="Enter"){
+    if(scanBuf.trim())processScan(scanBuf.trim());
+    scanBuf="";clearTimeout(scanTimer);return;
+  }
+  if(e.key.length===1&&!/F\d+/.test(e.key)){
+    scanBuf+=e.key;
+    clearTimeout(scanTimer);
+    // 200ms de timeout — compatible con velocidad de ambos scanners
+    scanTimer=setTimeout(()=>{
+      if(scanBuf.trim()&&scanBuf.length>=6)processScan(scanBuf.trim());
+      scanBuf="";
+    },200);
+  }
+});
+
+document.getElementById("scan-input").addEventListener("keydown",function(e){
+  if(e.key==="Enter"){
+    const v=this.value.trim();
+    if(v)processScan(v);
+    this.value="";e.preventDefault();
+  }
+});
+
+// También escuchar cambios en el input (para scanners que envían datos rápido)
+document.getElementById("scan-input").addEventListener("input",function(){
+  clearTimeout(scanTimer);
+  const v=this.value.trim();
+  if(v.length>=8){
+    scanTimer=setTimeout(()=>{
+      if(this.value.trim())processScan(this.value.trim());
+      this.value="";
+    },100);
+  }
+});
+
+function updateStats(resultado){
+  scanStats.ok  +=resultado==="OK"        ?1:0;
+  scanStats.err +=resultado==="ERROR"     ?1:0;
+  scanStats.dup +=resultado==="DUPLICADO" ?1:0;
+  document.getElementById("s-ok").textContent =scanStats.ok;
+  document.getElementById("s-err").textContent=scanStats.err;
+  document.getElementById("s-dup").textContent=scanStats.dup;
+}
+window.updateStats=updateStats;
+
+function processScan(code){
+  if(!code||code.length<4)return;
+  if(window._processScanFB)window._processScanFB(code);
+  else{
+    // Firebase no cargó aún — cola
+    queueAdd(code);
+    toast("📦 Firebase no disponible — en cola","warn",3000);
+  }
+}
+
+function addFeedItem(code,data){
+  const feed=document.getElementById("feed-list");
+  const clsMap={OK:"ok",ERROR:"err",DUPLICADO:"dup",OFFLINE:"off"};
+  const cls=clsMap[data.resultado]||"err";
+  const ts=new Date().toLocaleTimeString("es-MX");
+  if(feed.querySelector("[style]"))feed.innerHTML="";
+  feed.insertAdjacentHTML("afterbegin",`
+    <div class="feed-item ${cls}">
+      <span class="feed-badge ${cls}">${data.resultado}</span>
+      <div style="flex:1;min-width:0">
+        <div class="feed-id">${escapeHtml(code)}</div>
+        <div class="feed-msg">${escapeHtml(data.msg||"")}</div>
+        <div class="feed-ts">${ts}</div>
+      </div>
+    </div>`);
+}
+window.addFeedItem=addFeedItem;
+
+function showScanResult(data){
+  document.getElementById("scan-result-card").style.display="block";
+  const clrMap={OK:"sr-ok",ERROR:"sr-err",DUPLICADO:"sr-dup",OFFLINE:"sr-off"};
+  const icoMap={OK:"✅",ERROR:"❌",DUPLICADO:"⚠️",OFFLINE:"📦"};
+  const reg=data.registro||{};
+  document.getElementById("scan-result-body").innerHTML=`
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <div style="font-size:26px">${icoMap[data.resultado]||"❓"}</div>
+      <div>
+        <div class="scan-result-big ${clrMap[data.resultado]||"sr-err"}">${data.resultado}</div>
+        <div style="font-size:12px;color:var(--text2)">${escapeHtml(data.msg||"")}</div>
+      </div>
+    </div>
+    ${reg.operador?`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:11px;color:var(--text2)">
+      <div><strong>Operador:</strong> ${escapeHtml(reg.operador)}</div>
+      <div><strong>Registrado:</strong> ${(reg.fecha_reg||"").slice(0,16)}</div>
+      <div><strong>Nuevas:</strong> ${reg.nuevas}</div>
+      <div><strong>Recuperadas:</strong> ${reg.recuperadas}</div>
+      ${reg.medidas_txt?`<div style="grid-column:1/-1"><strong>Medidas:</strong> ${escapeHtml(reg.medidas_txt)}</div>`:""}
+    </div>`:""}`;
+}
+window.showScanResult=showScanResult;
+
+function clearFeed(){
+  document.getElementById("feed-list").innerHTML=
+    `<div style="text-align:center;padding:20px;color:var(--muted);font-size:11px">Feed limpiado</div>`;
+}
+window.clearFeed=clearFeed;
+
+// ── Config display ────────────────────────────────────────────────
+function loadConfigDisplay(){
+  document.getElementById("cfg-ip").value        = window._ZEBRA_IP;
+  document.getElementById("cfg-port").value      = window._ZEBRA_PORT;
+  document.getElementById("cfg-zebra-display").textContent = window._ZEBRA_IP+":"+window._ZEBRA_PORT;
+  document.getElementById("network-url").textContent = window.location.href;
+  // Stock y operadores se cargan via Firebase listeners automáticamente
+}
+window.loadConfigDisplay=loadConfigDisplay;
+
+function abrirConfig(){
+  document.getElementById("modal-config").style.display="flex";
+  document.body.style.overflow="hidden";
+  loadConfigDisplay();
+}
+window.abrirConfig=abrirConfig;
+
+function cerrarConfig(e){
+  if(e && e.target!==document.getElementById("modal-config")) return;
+  document.getElementById("modal-config").style.display="none";
+  document.body.style.overflow="";
+}
+window.cerrarConfig=cerrarConfig;
+
+function copyURL(){
+  const url=document.getElementById("network-url").textContent;
+  navigator.clipboard.writeText(url).then(()=>toast("📋 URL copiada","ok",2500))
+    .catch(()=>{
+      const el=document.createElement("textarea");
+      el.value=url;document.body.appendChild(el);el.select();
+      document.execCommand("copy");document.body.removeChild(el);
+      toast("📋 URL copiada","ok",2000);
+    });
+}
+window.copyURL=copyURL;
+
+let modoImpresion="usb";
+function setModoImpresion(modo){
+  modoImpresion=modo;
+  document.getElementById("panel-usb").style.display=modo==="usb"?"flex":"none";
+  document.getElementById("panel-tcp").style.display=modo==="tcp"?"flex":"none";
+  document.getElementById("btn-modo-usb").style.background=modo==="usb"?"#1A6FBF":"var(--surface2)";
+  document.getElementById("btn-modo-usb").style.color=modo==="usb"?"#fff":"var(--text2)";
+  document.getElementById("btn-modo-tcp").style.background=modo==="tcp"?"#1A6FBF":"var(--surface2)";
+  document.getElementById("btn-modo-tcp").style.color=modo==="tcp"?"#fff":"var(--text2)";
+}
+window.setModoImpresion=setModoImpresion;
+
+async function detectarImpresoras(){
+  const sel=document.getElementById("cfg-printer-select");
+  const st =document.getElementById("printer-status");
+  sel.innerHTML='<option value="">Detectando...</option>';
+  st.style.display="none";
+  try{
+    const res=await fetch("/api/list_printers");
+    const data=await res.json();
+    if(!data.ok){
+      st.style.cssText="display:block;background:var(--err-lt);color:var(--err);border:1px solid var(--err);padding:8px 12px;border-radius:6px;font-size:12px";
+      st.textContent="❌ "+data.msg;return;
+    }
+    const printers=data.printers;
+    if(printers.length===0){sel.innerHTML='<option value="">No se encontraron impresoras</option>';return;}
+    sel.innerHTML=printers.map(p=>`<option value="${escapeHtml(p)}" ${p===data.current?"selected":""}>${escapeHtml(p)}</option>`).join("");
+    const zebra=printers.find(p=>/zebra|zdesigner|zd|zt/i.test(p));
+    if(zebra)sel.value=zebra;
+    st.style.cssText="display:block;background:var(--ok-lt);color:var(--ok);border:1px solid var(--ok);padding:8px 12px;border-radius:6px;font-size:12px";
+    st.textContent="✅ "+printers.length+" impresora(s) encontrada(s). Selecciona la Zebra ZPL.";
+  }catch(e){
+    st.style.cssText="display:block;background:var(--warn-lt);color:var(--warn);border:1px solid var(--warn);padding:8px 12px;border-radius:6px;font-size:12px";
+    st.textContent="ℹ️ Servidor Flask no disponible (solo Firebase activo).";
+  }
+}
+window.detectarImpresoras=detectarImpresoras;
+
+function saveZebraConfig(){
+  if(modoImpresion==="usb"){
+    window._ZEBRA_PRINTER_NAME=document.getElementById("cfg-printer-select").value.trim();
+    window._ZEBRA_IP="0.0.0.0";
+    if(!window._ZEBRA_PRINTER_NAME){toast("⚠ Selecciona una impresora","err");return;}
+    document.getElementById("cfg-zebra-display").textContent="USB: "+window._ZEBRA_PRINTER_NAME;
+    document.getElementById("zebra-info").textContent="USB: "+window._ZEBRA_PRINTER_NAME;
+  }else{
+    window._ZEBRA_IP  =document.getElementById("cfg-ip").value.trim()||window._ZEBRA_IP;
+    window._ZEBRA_PORT=parseInt(document.getElementById("cfg-port").value)||window._ZEBRA_PORT;
+    window._ZEBRA_PRINTER_NAME="";
+    document.getElementById("cfg-zebra-display").textContent=window._ZEBRA_IP+":"+window._ZEBRA_PORT;
+    document.getElementById("zebra-info").textContent=window._ZEBRA_IP+":"+window._ZEBRA_PORT;
+  }
+  toast("✅ Config Zebra guardada","ok");
+}
+window.saveZebraConfig=saveZebraConfig;
+
+async function testZebra(){
+  const printer_name=modoImpresion==="usb"?document.getElementById("cfg-printer-select").value.trim():"";
+  const ip  =modoImpresion==="tcp"?document.getElementById("cfg-ip").value.trim():window._ZEBRA_IP;
+  const port=modoImpresion==="tcp"?parseInt(document.getElementById("cfg-port").value):window._ZEBRA_PORT;
+  try{
+    const res=await fetch("/api/test_zebra",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ip,port,printer_name}),
+      signal:AbortSignal.timeout(5000)
+    });
+    const data=await res.json();
+    const el=document.getElementById("test-result");
+    el.style.display="block";
+    el.className="print-badge "+(data.ok?"ok":"err");
+    el.textContent=(data.ok?"✅ ":"❌ ")+data.msg;
+  }catch{
+    const el=document.getElementById("test-result");
+    el.style.display="block";
+    el.className="print-badge warn";
+    el.textContent="ℹ️ Servidor Flask no disponible";
+  }
+}
+window.testZebra=testZebra;
+
+// ── Inventario toggle ─────────────────────────────────────────────
+let vistaActual="almacen";
+function setVista(v){
+  vistaActual=v;
+  document.getElementById("vista-almacen").style.display   =v==="almacen"?"block":"none";
+  document.getElementById("vista-consumidas").style.display=v==="consumidas"?"block":"none";
+  document.getElementById("btn-vista-almacen").style.background   =v==="almacen"?"#1A6FBF":"var(--surface2)";
+  document.getElementById("btn-vista-almacen").style.color        =v==="almacen"?"#fff":"var(--text2)";
+  document.getElementById("btn-vista-consumidas").style.background=v==="consumidas"?"#1E7A4F":"var(--surface2)";
+  document.getElementById("btn-vista-consumidas").style.color     =v==="consumidas"?"#fff":"var(--text2)";
+}
+window.setVista=setVista;
+
+// ── Arranque ──────────────────────────────────────────────────────
+updateQueueUI();
+// URL en config
+setTimeout(()=>{
+  const nu=document.getElementById("network-url");
+  if(nu)nu.textContent=window.location.href;
+},500);
+</script>
+</body>
+</html>
